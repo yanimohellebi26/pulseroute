@@ -76,6 +76,10 @@ test("demo server serves the UI and answers in simulation mode", async (t) => {
   });
   assert.equal(invalid.status, 400);
 
+  const sharedModule = await fetch(`${base}/simulation.js`);
+  assert.equal(sharedModule.status, 200);
+  assert.match(sharedModule.headers.get("content-type"), /javascript/);
+
   const missing = await fetch(`${base}/does-not-exist.js`);
   assert.equal(missing.status, 404);
 });

@@ -1,3 +1,5 @@
+import { simulateDecision } from "./simulation.js";
+
 const form = document.querySelector("#decision-form");
 const scenarioInput = document.querySelector("#scenario");
 const runButton = document.querySelector("#run-button");
@@ -9,7 +11,10 @@ const resultElement = document.querySelector("#result");
 const status = document.querySelector("#status");
 const statusLabel = document.querySelector("#status-label");
 
-loadStatus();
+// "server": the Node backend answers /api/*. "static": the page is served by a plain
+// static host (e.g. GitHub Pages), so decisions are simulated in the browser.
+let backend = "server";
+const statusReady = loadStatus();
 
 for (const button of document.querySelectorAll("[data-example]")) {
   button.addEventListener("click", () => {
@@ -36,15 +41,12 @@ async function decideScenario(scenario) {
   setLoading(true);
 
   try {
-    const response = await fetch("/api/decide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario: scenarioInput.value }),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.detail || payload.error || "Decision failed");
+    await statusReady;
+    const payload = backend === "static"
+      ? simulateDecision(scenarioInput.value)
+      : await requestDecision(scenarioInput.value);
 
-    await minimumDelay(220);
+    await minimumDelay(backend === "static" ? 600 : 220);
     renderResult(payload);
     return {
       mode: payload.mode,
@@ -63,14 +65,30 @@ async function decideScenario(scenario) {
   }
 }
 
+async function requestDecision(scenario) {
+  const response = await fetch("api/decide", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scenario }),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.detail || payload.error || "Decision failed");
+  return payload;
+}
+
 async function loadStatus() {
   try {
-    const response = await fetch("/api/status");
+    const response = await fetch("api/status", { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error(`Status ${response.status}`);
     const payload = await response.json();
     status.className = `status ${payload.mode}`;
     statusLabel.textContent = payload.mode === "live" ? "Live APIs ready" : "Simulation ready";
   } catch {
-    statusLabel.textContent = "Offline";
+    // No backend behind this page: keep the demo usable with in-browser sample decisions.
+    backend = "static";
+    status.className = "status simulation";
+    statusLabel.textContent = "Static demo · simulated";
+    status.title = "No server and no API key: decisions are fixed sample values computed in your browser.";
   }
 }
 
@@ -124,7 +142,10 @@ function renderResult(payload) {
   document.querySelector("#urgency-value").textContent = urgencyLabel(decision.urgencyScore);
   document.querySelector("#urgency-meter").style.width = `${urgency * 100}%`;
   document.querySelector("#timing-value").textContent = `${timing.totalMs} ms`;
-  document.querySelector("#timing-detail").textContent = `C ${timing.cerebrasMs} / J ${timing.jevMs}`;
+  // Simulated latencies are fixed examples: label them instead of showing a fake breakdown.
+  document.querySelector("#timing-detail").textContent = payload.mode === "simulation"
+    ? "sample values"
+    : `C ${timing.cerebrasMs} / J ${timing.jevMs}`;
 
   const needsReview = review >= 0.5;
   document.querySelector("#route-label").textContent = needsReview
