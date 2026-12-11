@@ -13,6 +13,10 @@ PulseRoute is a zero-dependency Node.js demo prepared for Café Compute Paris. P
 
 The UI runs in simulation automatically when API keys are missing, so the demo never starts on a blank screen.
 
+![PulseRoute decision cockpit: an incoming signal on the left; on the right, the three candidate actions with their probabilities, the human-review and urgency meters, and the final route](docs/screenshot.jpg)
+
+_Screenshot in **simulation mode** (no API key): the candidates, probabilities and latencies shown are the app's fixed sample values, not measurements from Cerebras or Jev. Regenerate it with `node scripts/capture-screenshot.mjs` (Node 22+ and Chrome required)._
+
 ## Start in 30 seconds
 
 Requirements: Node.js 20 or newer. There are no packages to install.
