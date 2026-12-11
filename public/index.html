@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Cerebras generates actions. Jev makes the decision legible." />
+    <title>PulseRoute — Real-time decision cockpit</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="noise" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="PulseRoute home">
+        <span class="brand-mark">P</span>
+        <span>PulseRoute</span>
+      </a>
+      <div class="status" id="status">
+        <span class="status-dot"></span>
+        <span id="status-label">Connecting</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">CEREBRAS × JEV / DECISION INTELLIGENCE</div>
+        <h1>From messy signal<br />to <em>decisive action.</em></h1>
+        <p class="lede">
+          Cerebras generates possible moves at inference speed. Jev turns them into a decision your software can inspect, route, and trust.
+        </p>
+      </section>
+
+      <section class="workspace">
+        <form class="prompt-panel" id="decision-form">
+          <div class="panel-kicker"><span>01</span> Incoming signal</div>
+          <label for="scenario">What is happening right now?</label>
+          <textarea
+            id="scenario"
+            name="scenario"
+            rows="7"
+            maxlength="2000"
+            placeholder="Our checkout error rate jumped to 18% after a release. It is affecting EU customers and support tickets are climbing..."
+            required
+          ></textarea>
+          <div class="examples" aria-label="Example situations">
+            <button type="button" data-example="Our checkout error rate jumped to 18% after a release. It is affecting EU customers and support tickets are climbing.">Production incident</button>
+            <button type="button" data-example="A strategic prospect wants a custom feature in 48 hours, but it could delay the launch for every existing customer.">Product trade-off</button>
+            <button type="button" data-example="A user message contains signs of account takeover, but the evidence is incomplete and blocking them has real consequences.">Risk signal</button>
+          </div>
+          <button class="run-button" type="submit" id="run-button">
+            <span id="button-label">Generate &amp; decide</span>
+            <span class="arrow">↗</span>
+          </button>
+          <p class="form-error" id="form-error" role="alert"></p>
+        </form>
+
+        <div class="output-panel" id="output-panel" aria-live="polite">
+          <div class="empty-state" id="empty-state">
+            <div class="orb"><span></span></div>
+            <p>One signal in.<br />Three actions out.<br />One typed decision.</p>
+          </div>
+
+          <div class="loading-state hidden" id="loading-state">
+            <div class="loader-line active"><span>1</span> Cerebras generates candidates <b></b></div>
+            <div class="loader-line"><span>2</span> Jev evaluates the decision <b></b></div>
+            <div class="loader-line"><span>3</span> Route becomes executable <b></b></div>
+          </div>
+
+          <div class="result hidden" id="result">
+            <div class="result-head">
+              <div>
+                <div class="panel-kicker"><span>02</span> Decision trace</div>
+                <h2 id="selected-title">Selected action</h2>
+              </div>
+              <div class="confidence-ring" id="confidence-ring">
+                <strong id="selected-probability">—</strong>
+                <small>selection</small>
+              </div>
+            </div>
+
+            <div class="candidates" id="candidates"></div>
+
+            <div class="metrics">
+              <div class="metric">
+                <span>Human review</span>
+                <strong id="review-value">—</strong>
+                <div class="meter"><i id="review-meter"></i></div>
+              </div>
+              <div class="metric">
+                <span>Urgency</span>
+                <strong id="urgency-value">—</strong>
+                <div class="meter urgency"><i id="urgency-meter"></i></div>
+              </div>
+              <div class="metric timing">
+                <span>Pipeline</span>
+                <strong id="timing-value">—</strong>
+                <small id="timing-detail"></small>
+              </div>
+            </div>
+
+            <div class="route" id="route">
+              <span>ROUTE</span>
+              <strong id="route-label">Waiting</strong>
+              <code id="route-code"></code>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Built for Café Compute Paris</span>
+      <span>Cerebras → candidates &nbsp;/&nbsp; Jev → typed decision</span>
+    </footer>
+  </body>
+</html>
