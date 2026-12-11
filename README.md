@@ -91,3 +91,7 @@ The fastest customization points are:
 - adapt the example prompts in `public/index.html` to the vertical you want to pitch.
 
 Do not wire the demo to irreversible actions. Use Jev's probability as a routing signal, not as automatic authorization.
+
+## License
+
+[MIT](LICENSE)

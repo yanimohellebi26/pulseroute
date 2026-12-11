@@ -2,6 +2,7 @@
   "name": "pulse-route",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Cerebras x Jev real-time decision demo for Café Compute Paris",
   "type": "module",
   "scripts": {
