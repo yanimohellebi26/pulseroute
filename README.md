@@ -45,9 +45,20 @@ If a model is unavailable for the event account, change `CEREBRAS_MODEL` in `.en
 
 ```bash
 npm run dev    # restart automatically after source changes
-npm test       # run unit tests
+npm test       # run unit tests + server smoke test
 npm run check  # syntax checks + tests
 ```
+
+## Tests
+
+```bash
+npm test
+```
+
+The suite uses the built-in `node:test` runner, so there is still nothing to install. It needs no API key and makes no network call outside `127.0.0.1`:
+
+- `test/pipeline.test.mjs` covers configuration fallback, input validation, parsing of the Cerebras candidates, normalization of the Jev answers, and the simulation pipeline;
+- `test/server.test.mjs` starts the real HTTP server on a free port in simulation mode, then checks the status endpoint, the static UI and its security headers, `/api/decide`, and the 400/404 error paths.
 
 ## Architecture
 
