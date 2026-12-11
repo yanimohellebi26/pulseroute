@@ -1,5 +1,7 @@
 # PulseRoute
 
+[![CI](https://github.com/yanimohellebi26/pulseroute/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/pulseroute/actions/workflows/ci.yml)
+
 **Cerebras generates options at inference speed. Jev converts them into a typed decision that software can act on.**
 
 PulseRoute is a zero-dependency Node.js demo prepared for Café Compute Paris. Paste a messy, time-sensitive situation and the pipeline:
@@ -45,8 +47,9 @@ If a model is unavailable for the event account, change `CEREBRAS_MODEL` in `.en
 
 ```bash
 npm run dev    # restart automatically after source changes
+npm run lint   # node --check on every JS file
 npm test       # run unit tests + server smoke test
-npm run check  # syntax checks + tests
+npm run check  # lint + tests (what CI runs on Node 20 and 22)
 ```
 
 ## Tests
