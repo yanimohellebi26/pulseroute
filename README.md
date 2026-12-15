@@ -21,9 +21,10 @@ _Screenshot in **simulation mode** (no API key): the candidates, probabilities a
 
 `public/` also works on its own, from any static host. When the page finds no `/api` backend, the badge switches to **Static demo · simulated** and decisions are computed in the browser by `public/simulation.js`, the same deterministic sample logic the server uses in simulation mode. No API key is needed, and no request leaves the browser.
 
+- **Vercel (current deployment):** <https://pulseroute-tawny.vercel.app> serves `public/` only, with no environment variable. To redeploy: `npx vercel deploy public --prod --yes --project pulseroute`.
 - **GitHub Pages:** in the repository settings, choose *Pages → Source: GitHub Actions*. From then on, `.github/workflows/pages.yml` publishes `public/` on every push to `main`. The workflow is skipped while Pages is disabled.
 - **Any other static host:** serve the `public/` folder as is. Asset paths are relative, so a sub-path such as `/pulseroute/` works.
-- **Check it locally:** `npm run e2e:static` serves `public/` under `/pulseroute/` without any API, drives headless Chrome through two scenarios and checks the routes (Node 22+ and Chrome required).
+- **Check it:** `npm run e2e:static` serves `public/` under `/pulseroute/` without any API, drives headless Chrome through two scenarios and checks the routes (Node 22+ and Chrome required). Pass a URL to run the same checks on a deployed copy: `npm run e2e:static -- https://pulseroute-tawny.vercel.app/`.
 
 The static demo shows the interface and the routing logic. It does not call Cerebras or Jev: for real model outputs, run the server with API keys (see below).
 

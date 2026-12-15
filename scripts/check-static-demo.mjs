@@ -1,7 +1,9 @@
 // End-to-end check of the keyless static demo. Serves public/ under /pulseroute/ with a
 // plain static server and no /api backend (like GitHub Pages), then drives headless
 // Chrome: the page must switch to in-browser simulation and route both example kinds.
-// Requires Node 22+ and Chrome/Chromium.   npm run e2e:static
+// Requires Node 22+ and Chrome/Chromium.
+//   npm run e2e:static                                         # local copy of public/
+//   npm run e2e:static -- https://pulseroute-tawny.vercel.app/  # deployed demo
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
@@ -13,10 +15,10 @@ const publicDirectory = fileURLToPath(new URL("../public/", import.meta.url));
 const prefix = "/pulseroute/";
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
 const requests = [];
+const remoteUrl = process.argv[2];
 
-const staticHost = createServer(async (request, response) => {
+const staticHost = remoteUrl ? null : createServer(async (request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
-  requests.push(`${request.method} ${pathname}`);
   const relative = pathname === prefix ? "index.html" : pathname.slice(prefix.length);
   const filePath = join(publicDirectory, normalize(relative));
   if (!pathname.startsWith(prefix) || !filePath.startsWith(publicDirectory)) {
@@ -30,9 +32,12 @@ const staticHost = createServer(async (request, response) => {
     response.writeHead(404, { "Content-Type": "text/html" }).end("<h1>404</h1>");
   }
 });
-staticHost.listen(0, "127.0.0.1");
-await once(staticHost, "listening");
-const url = `http://127.0.0.1:${staticHost.address().port}${prefix}`;
+let url = remoteUrl;
+if (staticHost) {
+  staticHost.listen(0, "127.0.0.1");
+  await once(staticHost, "listening");
+  url = `http://127.0.0.1:${staticHost.address().port}${prefix}`;
+}
 
 const failures = [];
 const check = (condition, message) => {
@@ -48,9 +53,11 @@ try {
   page.on("Runtime.exceptionThrown", ({ exceptionDetails }) =>
     errors.push(exceptionDetails.exception?.description || exceptionDetails.text),
   );
+  page.on("Network.requestWillBeSent", ({ request }) => requests.push(`${request.method} ${request.url}`));
+  await page.send("Network.enable");
 
   await page.goto(url);
-  await page.waitFor("document.querySelector('#status-label').textContent.includes('Static')");
+  await page.waitFor("document.querySelector('#status-label').textContent.includes('Static')", 15_000);
   check(true, `badge switches to static mode at ${url}`);
 
   async function run(scenario) {
@@ -78,11 +85,12 @@ try {
   check(urgent.route === "Queue for human approval", "high review probability is queued for a human");
 
   check(errors.length === 0, `no uncaught page error${errors.length ? `: ${errors.join(" | ")}` : ""}`);
-  check(!requests.some((line) => line.startsWith("POST")), "no POST request reached the static host");
+  check(requests.length > 0, `network activity was recorded (${requests.length} requests)`);
+  check(!requests.some((line) => line.startsWith("POST")), "the page sent no POST request");
   page.close();
 } finally {
   await chrome?.close();
-  staticHost.close();
+  staticHost?.close();
 }
 
 if (failures.length) {
