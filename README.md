@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/yanimohellebi26/pulseroute/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/pulseroute/actions/workflows/ci.yml)
 
+**Live demo: <https://pulseroute-tawny.vercel.app>** (static version, runs in simulation mode with no API key; see [Static demo](#static-demo-no-key-and-no-install))
+
 **Cerebras generates options at inference speed. Jev converts them into a typed decision that software can act on.**
 
 PulseRoute is a zero-dependency Node.js demo prepared for Café Compute Paris. Paste a messy, time-sensitive situation and the pipeline:
