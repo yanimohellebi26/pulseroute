@@ -4,6 +4,7 @@ import { getConfig } from "../src/config.mjs";
 import { runDecisionPipeline, validateScenario } from "../src/pipeline.mjs";
 import { parseCandidates } from "../src/providers/cerebras.mjs";
 import { normalizeDecision } from "../src/providers/jev.mjs";
+import { simulateDecision } from "../public/simulation.js";
 
 test("auto mode falls back to simulation without keys", () => {
   const config = getConfig({ DEMO_MODE: "auto" });
@@ -43,6 +44,18 @@ test("Jev decisions select a known candidate", () => {
   }, candidates, "jev-test");
   assert.equal(decision.selectedTitle, "B");
   assert.equal(decision.selectedProbability, 0.8);
+});
+
+test("browser simulation module picks the safe action for urgent signals", () => {
+  const urgent = simulateDecision("Payment outage across the EU since 09:00.");
+  const calm = simulateDecision("A prospect asks for a custom feature next quarter.");
+  assert.equal(urgent.mode, "simulation");
+  assert.equal(urgent.decision.selectedId, "action_1");
+  assert.equal(calm.decision.selectedId, "action_2");
+  for (const result of [urgent, calm]) {
+    const total = Object.values(result.decision.alternatives).reduce((sum, value) => sum + value, 0);
+    assert.ok(Math.abs(total - 1) < 1e-9, "alternative probabilities sum to 1");
+  }
 });
 
 test("simulation pipeline is demo-ready", async () => {

@@ -2,13 +2,16 @@
   "name": "pulse-route",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Cerebras x Jev real-time decision demo for Café Compute Paris",
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.mjs",
     "start": "node src/server.mjs",
-    "test": "node test/pipeline.test.mjs",
-    "check": "node --check src/server.mjs && node --check public/app.js && node test/pipeline.test.mjs"
+    "lint": "node scripts/check-syntax.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "npm run lint && npm test",
+    "e2e:static": "node scripts/check-static-demo.mjs"
   },
   "engines": {
     "node": ">=20"
