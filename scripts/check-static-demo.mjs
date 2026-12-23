@@ -1,6 +1,6 @@
-// End-to-end check of the keyless static demo. Serves public/ under /pulseroute/ with a
-// plain static server and no /api backend (like GitHub Pages), then drives headless
-// Chrome: the page must switch to in-browser simulation and route both example kinds.
+// End-to-end check in headless Chrome. Without argument: serves public/ under /pulseroute/
+// with no /api backend (like GitHub Pages); examples must replay and any other text must stop.
+// With a URL: the deployed page must answer live (one request of the hourly quota).
 // Requires Node 22+ and Chrome/Chromium.
 //   npm run e2e:static                                         # local copy of public/
 //   npm run e2e:static -- https://pulseroute-tawny.vercel.app/  # deployed demo
@@ -13,7 +13,7 @@ import { launchChrome } from "./lib/chrome.mjs";
 
 const publicDirectory = fileURLToPath(new URL("../public/", import.meta.url));
 const prefix = "/pulseroute/";
-const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
+const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const requests = [];
 const remoteUrl = process.argv[2];
 
@@ -56,37 +56,53 @@ try {
   page.on("Network.requestWillBeSent", ({ request }) => requests.push(`${request.method} ${request.url}`));
   await page.send("Network.enable");
 
-  await page.goto(url);
-  await page.waitFor("document.querySelector('#status-label').textContent.includes('Static')", 15_000);
-  check(true, `badge switches to static mode at ${url}`);
+  const missing = [];
+  page.on("Network.responseReceived", ({ response }) => {
+    if (response.status >= 400 && !response.url.endsWith("/api/decide")) missing.push(response.url);
+  });
 
-  async function run(scenario) {
-    await page.evaluate(`(() => {
-      document.querySelector('#scenario').value = ${JSON.stringify(scenario)};
-      document.querySelector('#decision-form').requestSubmit();
-    })()`);
-    await page.waitFor("!document.querySelector('#run-button').disabled && !document.querySelector('#result').classList.contains('hidden')");
-    return page.evaluate(`({
-      title: document.querySelector('#selected-title').textContent,
-      route: document.querySelector('#route-label').textContent,
-      timing: document.querySelector('#timing-detail').textContent,
-      candidates: document.querySelectorAll('#candidates .candidate').length,
-    })`);
+  const read = () => page.evaluate(`({
+    state: document.querySelector('#board').dataset.state,
+    order: document.querySelector('#order-title').textContent,
+    reason: document.querySelector('#order-reason').textContent,
+    source: document.querySelector('#order-source').textContent,
+    selected: document.querySelector('.route.selected h3').textContent,
+    selectedVotes: document.querySelectorAll('.route.selected .lamps .on').length,
+    routes: document.querySelectorAll('.route').length,
+    ballots: document.querySelectorAll('#ballots tr').length,
+    ledgerHidden: document.querySelector('#ledger').hidden,
+    signals: document.querySelectorAll('.signal.hold, .signal.clear').length,
+  })`);
+
+  await page.goto(url);
+  await page.waitFor("document.querySelectorAll('.route').length === 3", 15_000);
+  const first = await read();
+  check(first.source.startsWith("Recorded run"), "the page opens on a recorded example, labelled as recorded");
+  check(first.ballots === 8 && first.selectedVotes > 0, "its eight votes are shown");
+  check(first.signals === 1, "one signal is lit");
+  check(!requests.some((line) => line.startsWith("POST")), "opening the page calls no model");
+
+  await page.evaluate("document.querySelectorAll('#examples button')[2].click()");
+  const other = await read();
+  check(other.selected !== first.selected && other.routes === 3, `another example sets another route ("${other.selected}")`);
+
+  await page.evaluate(`(() => {
+    document.querySelector('#scenario').value = "My cat is asleep on the sofa and everything is fine.";
+    document.querySelector('#decision-form').requestSubmit();
+  })()`);
+  await page.waitFor("!document.querySelector('#run-button').disabled", 30_000);
+  const cat = await read();
+  if (remoteUrl) {
+    check(cat.source.startsWith("Live answer"), `the deployed page answers live ("${cat.source}")`);
+    check(cat.ballots >= 6, `${cat.ballots} votes came back`);
+    check(cat.state === "clear", `a sleeping cat needs nobody ("${cat.selected}": ${cat.reason})`);
+  } else {
+    check(cat.state === "hold" && cat.reason.startsWith("No model read"), "without a model, a free text stops for a person");
+    check(cat.ledgerHidden && cat.selectedVotes === 0, "and no vote is invented");
   }
 
-  const calm = await run("A strategic prospect wants a custom feature in 48 hours.");
-  check(calm.candidates === 3, "three candidate actions are rendered");
-  check(calm.title === "Run a narrow probe", `non-urgent signal selects the probe (got "${calm.title}")`);
-  check(calm.route === "Ready for reversible execution", "low review probability routes to reversible execution");
-  check(calm.timing.startsWith("sample"), `simulated latencies are labelled as samples ("${calm.timing}")`);
-
-  const urgent = await run("Checkout outage for every EU customer since the last release.");
-  check(urgent.title === "Stabilize first", `urgent signal selects stabilization (got "${urgent.title}")`);
-  check(urgent.route === "Queue for human approval", "high review probability is queued for a human");
-
   check(errors.length === 0, `no uncaught page error${errors.length ? `: ${errors.join(" | ")}` : ""}`);
-  check(requests.length > 0, `network activity was recorded (${requests.length} requests)`);
-  check(!requests.some((line) => line.startsWith("POST")), "the page sent no POST request");
+  check(missing.length === 0, `no missing file${missing.length ? `: ${missing.join(", ")}` : ""}`);
   page.close();
 } finally {
   await chrome?.close();
@@ -97,4 +113,4 @@ if (failures.length) {
   console.error(`\n${failures.length} check(s) failed.`);
   process.exit(1);
 }
-console.log("\nStatic demo OK.");
+console.log("\nPage OK.");

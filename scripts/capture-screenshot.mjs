@@ -1,6 +1,5 @@
-// Captures docs/screenshot.jpg: starts the demo server in simulation mode, drives a
-// headless Chrome through the DevTools protocol, runs one example scenario and saves
-// the page. Requires Node 22+ (global WebSocket) and Chrome/Chromium.
+// Captures docs/screenshot.jpg: starts the server without a model and saves the control panel
+// as the page opens, on its first recorded example. Requires Node 22+ (global WebSocket) and Chrome/Chromium.
 //   CHROME_PATH=/usr/bin/chromium node scripts/capture-screenshot.mjs
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,17 +22,11 @@ try {
   const { page } = chrome;
 
   await page.goto(`http://127.0.0.1:${port}/`);
-  await sleep(500);
-  await page.evaluate(`document.querySelector('[data-example]').click();
-    document.querySelector('#decision-form').requestSubmit();`);
-  await page.waitFor("!document.querySelector('#result').classList.contains('hidden')");
-  await sleep(1_200); // let the meters and the confidence ring finish their transitions
-
-  const { cssContentSize } = await page.send("Page.getLayoutMetrics");
-  const height = Math.ceil(cssContentSize.height);
+  await page.waitFor("document.querySelectorAll('.route').length === 3");
+  await sleep(1_500); // the route lights up tile by tile
+  const height = await page.evaluate("Math.ceil(document.querySelector('#board').getBoundingClientRect().bottom + 24)");
   await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
-  // JPEG keeps the README light: the background noise texture makes PNG files ~1 MB.
   const { data } = await page.send("Page.captureScreenshot", { format: "jpeg", quality: 88 });
 
   mkdirSync(join(root, "docs"), { recursive: true });

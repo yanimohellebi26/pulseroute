@@ -15,6 +15,6 @@
     "e2e:static": "node scripts/check-static-demo.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.3"
   }
 }
