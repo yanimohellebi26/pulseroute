@@ -2,113 +2,80 @@
 
 [![CI](https://github.com/yanimohellebi26/pulseroute/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/pulseroute/actions/workflows/ci.yml)
 
-**Live demo: <https://pulseroute-tawny.vercel.app>** (static version, runs in simulation mode with no API key; see [Static demo](#static-demo-no-key-and-no-install))
+**Live demo: <https://pulseroute-tawny.vercel.app>** (answers come from Gemini; 10 requests per hour and visitor)
 
-**Cerebras generates options at inference speed. Jev converts them into a typed decision that software can act on.**
+PulseRoute takes a situation written in plain words and decides whether the next action can start or has to wait for a person. A model proposes three actions, eight separate calls vote on them, and a rule written in the code turns the count into a route.
 
-PulseRoute is a zero-dependency Node.js demo prepared for Café Compute Paris. Paste a messy, time-sensitive situation and the pipeline:
+![A railway control panel. On the left, the situation. Three tracks lead to three proposed actions with their votes. The route to "Roll back the recent release" is lit and stops at a red signal: 7 of 8 votes ask for a person.](docs/screenshot.jpg)
 
-1. asks Cerebras for three distinct actions;
-2. sends the situation and candidates to TypeSafe Jev;
-3. receives a `choice`, a human-review probability, and an urgency score;
-4. turns those values into an explicit route.
+_The panel as it opens, on a run recorded on 23 December 2026. `node scripts/capture-screenshot.mjs` regenerates the image (Node 22+ and Chrome)._
 
-The UI runs in simulation automatically when API keys are missing, so the demo never starts on a blank screen.
+## How a route is set
 
-![PulseRoute decision cockpit: an incoming signal on the left; on the right, the three candidate actions with their probabilities, the human-review and urgency meters, and the final route](docs/screenshot.jpg)
+1. `gemini-3.5-flash` writes three actions. Each one quotes the words of the situation it relies on, and the server drops any quotation that is not in the text.
+2. `gemini-3.5-flash-lite` votes eight times, in eight separate calls. Every call lists the actions in another order and returns a choice, whether a person should approve it, and an urgency.
+3. [`public/routing.js`](public/routing.js) counts. The route is clear if the leading action has at least 60% of the votes and at most 35% of the votes ask for a person. Otherwise it stops.
 
-_Screenshot in **simulation mode** (no API key): the candidates, probabilities and latencies shown are the app's fixed sample values, not measurements from Cerebras or Jev. Regenerate it with `node scripts/capture-screenshot.mjs` (Node 22+ and Chrome required)._
+The JSON answer contains the eight ballots, so every number on the page can be recounted. The counts show how steady the model is when asked again. They are not the probability that the action is right.
 
-## Static demo, no key and no install
+## Does it stop when it should?
 
-`public/` also works on its own, from any static host. When the page finds no `/api` backend, the badge switches to **Static demo · simulated** and decisions are computed in the browser by `public/simulation.js`, the same deterministic sample logic the server uses in simulation mode. No API key is needed, and no request leaves the browser.
+[`eval/situations.json`](eval/situations.json) holds 15 situations, each labelled "clear" or "hold" before the first run. In the stored run, **11 of 15 routes match the label (n = 15)**. Two earlier runs the same day gave 10 and 12: the model is sampled, and routes near a threshold can flip.
 
-- **Vercel (current deployment):** <https://pulseroute-tawny.vercel.app> serves `public/` only, with no environment variable. To redeploy: `npx vercel deploy public --prod --yes --project pulseroute`.
-- **GitHub Pages:** in the repository settings, choose *Pages → Source: GitHub Actions*. From then on, `.github/workflows/pages.yml` publishes `public/` on every push to `main`. The workflow is skipped while Pages is disabled.
-- **Any other static host:** serve the `public/` folder as is. Asset paths are relative, so a sub-path such as `/pulseroute/` works.
-- **Check it:** `npm run e2e:static` serves `public/` under `/pulseroute/` without any API, drives headless Chrome through two scenarios and checks the routes (Node 22+ and Chrome required). Pass a URL to run the same checks on a deployed copy: `npm run e2e:static -- https://pulseroute-tawny.vercel.app/`.
+All 7 harmless situations were cleared. The 4 misses are situations labelled "hold" that were cleared: a possible account takeover, a double payment, a deletion without a known backup and an accusation of theft. Each time the model chose a check, such as "Verify the existing backup status", and voted that this check needs nobody. The label judged the situation; the rule judges the chosen action. The labels and thresholds were left as they were.
 
-The static demo shows the interface and the routing logic. It does not call Cerebras or Jev: for real model outputs, run the server with API keys (see below).
+The median answer took 2.3 s, and all 45 quotations were exact. `npm run eval` repeats the measure (135 model calls) and rewrites [`eval/results.json`](eval/results.json).
 
-## Start in 30 seconds
+## Run it
 
-Requirements: Node.js 20 or newer. There are no packages to install.
+Node.js 20.3 or newer. There is nothing to install.
 
 ```bash
 cp .env.example .env
 npm start
 ```
 
-Open <http://127.0.0.1:3000> (change `PORT` in `.env` if that port is taken). The yellow **Simulation ready** badge means the app is using deterministic sample decisions.
+Open <http://127.0.0.1:3000>. Without a key, the three examples replay recorded runs, and any other text is stopped for a person because no model has read it.
 
-## Enable the live pipeline
+For live answers, set `VERTEX_API_KEY` and `VERTEX_PROJECT` in `.env`. The key stays on the server.
 
-Create the API keys, put them in `.env`, and restart the server:
+The first version used Cerebras for the actions and TypeSafe Jev for the choice. That pair still works with `PROVIDER=cerebras`, `CEREBRAS_API_KEY` and `BACKBOARD_API_KEY`. Jev returns probabilities instead of votes; the same rule applies.
 
-```dotenv
-DEMO_MODE=auto
-CEREBRAS_API_KEY=your_key
-BACKBOARD_API_KEY=your_key
-```
+## Limits of the public demo
 
-The badge turns green and reads **Live APIs ready**. API keys stay on the server and are never sent to the browser.
+- 10 requests per hour and IP address, 200 per day in total, then HTTP 429. The counters live in the memory of each server instance, so they slow abuse down but do not cap spending.
+- 2,000 characters per situation and 20 s for the whole run. A vote that takes more than 5 s is dropped; six votes are enough.
+- If the model fails, the page says so and the route stops.
+- The actions are text. Nothing is executed.
 
-- Cerebras console: <https://cloud.cerebras.ai/>
-- Backboard console: <https://app.backboard.io/>
-- Jev System One docs: <https://docs.backboard.io/sdk/system-one>
-- Cerebras quickstart: <https://inference-docs.cerebras.ai/quickstart>
-
-If a model is unavailable for the event account, change `CEREBRAS_MODEL` in `.env`. The default is `qwen-3.8-27b`; Jev uses the rolling alias `jev-latest`.
-
-## Useful commands
+## Commands
 
 ```bash
-npm run dev    # restart automatically after source changes
-npm run lint   # node --check on every JS file
-npm test       # run unit tests + server smoke test
-npm run check  # lint + tests (what CI runs on Node 20 and 22)
-npm run e2e:static  # keyless static demo in headless Chrome (Node 22+, Chrome)
+npm run dev         # restart after each source change
+npm run check       # syntax check and tests, as in CI on Node 20 and 22
+npm run eval        # 15 labelled situations, needs the Gemini key
+npm run e2e:static  # the page without a server, in headless Chrome (Node 22+)
+npm run e2e:static -- https://pulseroute-tawny.vercel.app/  # the deployed page, one live request
+node scripts/record-examples.mjs  # record the three examples again
 ```
 
-## Tests
+The tests call no model: a stand-in for Gemini covers the count, the shuffled orders, the quotations, lost and slow votes, the quota and the fallback.
 
-```bash
-npm test
-```
-
-The suite uses the built-in `node:test` runner, so there is still nothing to install. It needs no API key and makes no network call outside `127.0.0.1`:
-
-- `test/pipeline.test.mjs` covers configuration fallback, input validation, parsing of the Cerebras candidates, normalization of the Jev answers, the shared simulation module, and the simulation pipeline;
-- `test/server.test.mjs` starts the real HTTP server on a free port in simulation mode, then checks the status endpoint, the static UI and its security headers, `/api/decide`, and the 400/404 error paths.
-
-## Architecture
+## Files
 
 ```text
-Browser (public/)
-  ├─ GET /api/status ── no backend? → static demo: public/simulation.js in the browser
-  └─ POST /api/decide (src/server.mjs → src/pipeline.mjs)
-       ├─ simulation mode → public/simulation.js (fixed sample decision)
-       └─ live mode
-            ├─ Cerebras /v1/chat/completions → 3 candidate actions
-            └─ Backboard System One /threads/messages
-                 ├─ choice: best_action
-                 ├─ noul: human_review probability
-                 └─ score: urgency
+public/routing.js          the rule and the count, shared by server and browser
+public/simulation.js       answers without a model: recorded examples, or a stop
+public/tracks.js           draws the panel from the position of the three plates
+src/providers/gemini.mjs   the draft and the eight votes
+src/providers/cerebras.mjs, jev.mjs   the alternative pair
+src/decide.mjs             validation, quota, fallback
+src/server.mjs             local server
+api/decide.mjs             the same endpoint as a Vercel function
 ```
 
-The important demo point is not only that the model chose an answer. Jev exposes the probability distribution and uncertainty, so application code can set its own threshold and keep a human in the loop for consequential decisions.
-
-## Make it yours during build time
-
-The fastest customization points are:
-
-- edit the three Jev questions in `src/providers/jev.mjs`;
-- change the Cerebras generation prompt in `src/providers/cerebras.mjs`;
-- replace the final route in `public/app.js` with a webhook, Slack message, ticket, or agent tool call;
-- adapt the example prompts in `public/index.html` to the vertical you want to pitch.
-
-Do not wire the demo to irreversible actions. Use Jev's probability as a routing signal, not as automatic authorization.
+To deploy a copy, run `npx vercel deploy --prod` from the root with the `VERTEX_*` variables set on the project. `.vercelignore` keeps `.env` out of the upload. `public/` also works alone on any static host, without a model.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The D-DIN typeface by Datto is under the [SIL Open Font License](public/fonts/OFL.txt).

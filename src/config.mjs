@@ -28,29 +28,46 @@ export async function loadEnvFile(path = ".env") {
 }
 
 export function getConfig(env = process.env) {
-  const requestedMode = (env.DEMO_MODE || "auto").toLowerCase();
-  const validModes = new Set(["auto", "true", "false"]);
-  if (!validModes.has(requestedMode)) {
+  const read = (name, fallback) => env[name]?.trim() || fallback;
+  const mode = read("DEMO_MODE", "auto").toLowerCase();
+  if (!["auto", "true", "false"].includes(mode)) {
     throw new Error("DEMO_MODE must be auto, true, or false");
   }
 
-  const keysReady = Boolean(env.CEREBRAS_API_KEY && env.BACKBOARD_API_KEY);
-  const simulation = requestedMode === "true" || (requestedMode === "auto" && !keysReady);
+  const ready = {
+    gemini: Boolean(read("VERTEX_API_KEY") && read("VERTEX_PROJECT")),
+    cerebras: Boolean(read("CEREBRAS_API_KEY") && read("BACKBOARD_API_KEY")),
+  };
+  const provider = read("PROVIDER", ready.gemini || !ready.cerebras ? "gemini" : "cerebras").toLowerCase();
+  if (!(provider in ready)) throw new Error("PROVIDER must be gemini or cerebras");
 
-  if (requestedMode === "false" && !keysReady) {
+  const keysReady = ready[provider];
+  if (mode === "false" && !keysReady) {
     throw new Error(
-      "Live mode requires CEREBRAS_API_KEY and BACKBOARD_API_KEY. Use DEMO_MODE=auto to fall back to simulation.",
+      "Live mode requires VERTEX_API_KEY and VERTEX_PROJECT, or CEREBRAS_API_KEY and BACKBOARD_API_KEY. Use DEMO_MODE=auto to run without a model.",
     );
   }
 
   return {
-    host: env.HOST || "127.0.0.1",
-    port: Number(env.PORT || 3000),
-    simulation,
+    host: read("HOST", "127.0.0.1"),
+    port: Number(read("PORT", 3000)),
+    provider,
     keysReady,
-    cerebrasApiKey: env.CEREBRAS_API_KEY,
-    cerebrasModel: env.CEREBRAS_MODEL || "qwen-3.8-27b",
-    backboardApiKey: env.BACKBOARD_API_KEY,
-    jevModel: env.JEV_MODEL || "jev-latest",
+    simulation: mode === "true" || !keysReady,
+    gemini: {
+      apiKey: read("VERTEX_API_KEY"),
+      project: read("VERTEX_PROJECT"),
+      location: read("VERTEX_LOCATION", "global"),
+      model: read("GEMINI_MODEL", "gemini-3.5-flash"),
+      voteModel: read("GEMINI_VOTE_MODEL", "gemini-3.5-flash-lite"),
+    },
+    cerebrasApiKey: read("CEREBRAS_API_KEY"),
+    cerebrasModel: read("CEREBRAS_MODEL", "qwen-3.8-27b"),
+    backboardApiKey: read("BACKBOARD_API_KEY"),
+    jevModel: read("JEV_MODEL", "jev-latest"),
+    limits: {
+      perHour: Number(read("LIMIT_PER_HOUR", 10)),
+      perDay: Number(read("LIMIT_PER_DAY", 200)),
+    },
   };
 }

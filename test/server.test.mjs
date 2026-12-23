@@ -22,6 +22,7 @@ async function startServer() {
   const env = { ...process.env, DEMO_MODE: "true", HOST: "127.0.0.1", PORT: String(port) };
   delete env.CEREBRAS_API_KEY;
   delete env.BACKBOARD_API_KEY;
+  delete env.VERTEX_API_KEY;
 
   const child = spawn(process.execPath, [serverEntry], { env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
@@ -45,12 +46,9 @@ async function startServer() {
   return { base: `http://127.0.0.1:${port}`, child };
 }
 
-test("demo server serves the UI and answers in simulation mode", async (t) => {
+test("demo server serves the UI and answers without a model", async (t) => {
   const { base, child } = await startServer();
   t.after(() => child.kill());
-
-  const status = await fetch(`${base}/api/status`).then((response) => response.json());
-  assert.equal(status.mode, "simulation");
 
   const page = await fetch(`${base}/`);
   assert.equal(page.status, 200);
@@ -67,7 +65,7 @@ test("demo server serves the UI and answers in simulation mode", async (t) => {
   const result = await decide.json();
   assert.equal(result.mode, "simulation");
   assert.equal(result.candidates.length, 3);
-  assert.equal(result.decision.selectedId, "action_1");
+  assert.equal(result.route.outcome, "hold", "no model read it, so it waits for a person");
 
   const invalid = await fetch(`${base}/api/decide`, {
     method: "POST",
@@ -76,10 +74,27 @@ test("demo server serves the UI and answers in simulation mode", async (t) => {
   });
   assert.equal(invalid.status, 400);
 
+  const broken = await fetch(`${base}/api/decide`, { method: "POST", body: "{not json" });
+  assert.equal(broken.status, 400);
+
   const sharedModule = await fetch(`${base}/simulation.js`);
   assert.equal(sharedModule.status, 200);
   assert.match(sharedModule.headers.get("content-type"), /javascript/);
 
   const missing = await fetch(`${base}/does-not-exist.js`);
   assert.equal(missing.status, 404);
+});
+
+test("the hosted function answers the same way and refuses broken input", async () => {
+  process.env.DEMO_MODE = "true";
+  const { POST } = await import("../api/decide.mjs");
+  const post = (body) => POST(new Request("https://example.test/api/decide", { method: "POST", body }));
+
+  const answer = await post(JSON.stringify({ scenario: "Checkout is down for customers in Paris." }));
+  assert.equal(answer.status, 200);
+  assert.equal(answer.headers.get("cache-control"), "no-store");
+  assert.equal((await answer.json()).mode, "simulation");
+  assert.equal((await post("{not json")).status, 400);
+  assert.equal((await post(JSON.stringify({ scenario: "short" }))).status, 400);
+  assert.equal((await post("x".repeat(25_001))).status, 413);
 });

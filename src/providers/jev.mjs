@@ -3,7 +3,7 @@ const BACKBOARD_URL = "https://app.backboard.io/api/threads/messages";
 export async function evaluateCandidates(
   scenario,
   candidates,
-  { apiKey, model = "jev-latest", fetchImpl = fetch } = {},
+  { apiKey, model = "jev-latest", signal, fetchImpl = fetch } = {},
 ) {
   const startedAt = performance.now();
   const criteria = Object.fromEntries(
@@ -54,7 +54,7 @@ export async function evaluateCandidates(
         },
       },
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal,
   });
 
   if (!response.ok) {

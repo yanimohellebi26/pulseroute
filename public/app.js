@@ -1,218 +1,277 @@
+import { EXAMPLES } from "./examples.js";
 import { simulateDecision } from "./simulation.js";
+import { drawTracks } from "./tracks.js";
 
-const form = document.querySelector("#decision-form");
-const scenarioInput = document.querySelector("#scenario");
-const runButton = document.querySelector("#run-button");
-const buttonLabel = document.querySelector("#button-label");
-const errorElement = document.querySelector("#form-error");
-const emptyState = document.querySelector("#empty-state");
-const loadingState = document.querySelector("#loading-state");
-const resultElement = document.querySelector("#result");
-const status = document.querySelector("#status");
-const statusLabel = document.querySelector("#status-label");
+const $ = (selector) => document.querySelector(selector);
+const form = $("#decision-form");
+const input = $("#scenario");
+const button = $("#run-button");
+const errorLine = $("#form-error");
+const board = $("#board");
+const routes = $("#routes");
+const parts = { board, field: $("#field"), svg: $("#tracks"), routes };
 
-// "server": the Node backend answers /api/*. "static": the page is served by a plain
-// static host (e.g. GitHub Pages), so decisions are simulated in the browser.
-let backend = "server";
-const statusReady = loadStatus();
+const narrow = matchMedia("(max-width: 600px)"); // there, routes not chosen fold to title and votes
+const CLIENT_TIMEOUT_MS = 25_000;
+let current = null; // the run on the board
+let view = {}; // what drawTracks last drew, for redraws on resize
 
-for (const button of document.querySelectorAll("[data-example]")) {
-  button.addEventListener("click", () => {
-    scenarioInput.value = button.dataset.example;
-    scenarioInput.focus();
-  });
-}
+$("#examples").append(
+  ...EXAMPLES.map(({ label, text }) => {
+    const item = element("button", label);
+    item.type = "button";
+    item.addEventListener("click", () => {
+      errorLine.textContent = "";
+      input.value = text;
+      show(simulateDecision(text), { animate: true });
+    });
+    return item;
+  }),
+);
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  try {
-    await decideScenario(scenarioInput.value);
-  } catch {
-    // The visible form error is set by decideScenario.
-  }
+input.value = EXAMPLES[0].text;
+show(simulateDecision(EXAMPLES[0].text), { animate: true });
+
+new ResizeObserver(() => drawTracks(parts, view)).observe(parts.field);
+document.fonts.ready.then(() => drawTracks(parts, { ...view, animate: false }));
+
+narrow.addEventListener("change", () => {
+  if (!button.disabled) show(current);
 });
 
-async function decideScenario(scenario) {
-  if (typeof scenario !== "string" || scenario.trim().length < 12) {
-    throw new Error("Describe the situation in at least 12 characters");
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  decide(input.value).catch(() => {}); // decide() has already written the message
+});
+
+input.addEventListener("input", () => {
+  board.classList.toggle("stale", input.value.trim() !== current.scenario);
+});
+
+async function decide(text) {
+  if (button.disabled) throw new Error("A route is already being set");
+  const scenario = String(text ?? "").trim();
+  errorLine.textContent = "";
+  if (scenario.length < 12) {
+    errorLine.textContent = "Describe the situation in at least 12 characters.";
+    throw new Error(errorLine.textContent);
   }
 
-  scenarioInput.value = scenario.trim();
-  setLoading(true);
-
+  const previous = current;
+  input.value = scenario;
+  showWaiting();
   try {
-    await statusReady;
-    const payload = backend === "static"
-      ? simulateDecision(scenarioInput.value)
-      : await requestDecision(scenarioInput.value);
-
-    await minimumDelay(backend === "static" ? 600 : 220);
-    renderResult(payload);
-    return {
-      mode: payload.mode,
-      selectedAction: payload.decision.selectedTitle,
-      selectedProbability: payload.decision.selectedProbability,
-      humanReviewProbability: payload.decision.humanReviewProbability,
-      urgencyScore: payload.decision.urgencyScore,
-      totalLatencyMs: payload.timing.totalMs,
-    };
+    show(await request(scenario), { animate: true });
+    return current;
   } catch (error) {
-    errorElement.textContent = error.message;
-    emptyState.classList.remove("hidden");
+    show(previous);
+    board.classList.toggle("stale", scenario !== previous.scenario);
+    errorLine.textContent = error.message;
     throw error;
   } finally {
-    setLoading(false);
+    button.disabled = false;
+    button.textContent = "Set the route";
   }
 }
 
-async function requestDecision(scenario) {
-  const response = await fetch("api/decide", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ scenario }),
-  });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.detail || payload.error || "Decision failed");
-  return payload;
-}
-
-async function loadStatus() {
+async function request(scenario) {
+  let response;
+  let payload;
   try {
-    const response = await fetch("api/status", { headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error(`Status ${response.status}`);
-    const payload = await response.json();
-    status.className = `status ${payload.mode}`;
-    statusLabel.textContent = payload.mode === "live" ? "Live APIs ready" : "Simulation ready";
+    response = await fetch("api/decide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scenario }),
+      signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
+    });
+    payload = await response.json();
   } catch {
-    // No backend behind this page: keep the demo usable with in-browser sample decisions.
-    backend = "static";
-    status.className = "status simulation";
-    statusLabel.textContent = "Static demo · simulated";
-    status.title = "No server and no API key: decisions are fixed sample values computed in your browser.";
+    return simulateDecision(scenario); // static host, or no network
   }
+  if (response.ok) return payload;
+  if (response.status === 400 || response.status === 429) throw new Error(payload.error);
+  return simulateDecision(scenario);
 }
 
-function setLoading(isLoading) {
-  runButton.disabled = isLoading;
-  buttonLabel.textContent = isLoading ? "Running pipeline…" : "Generate & decide";
-  errorElement.textContent = "";
-  loadingState.classList.toggle("hidden", !isLoading);
-  if (isLoading) {
-    emptyState.classList.add("hidden");
-    resultElement.classList.add("hidden");
-  }
+function showWaiting() {
+  button.disabled = true;
+  button.textContent = "Setting the route";
+  board.classList.remove("stale");
+  board.dataset.state = "waiting";
+  routes.replaceChildren(...[1, 2, 3].map((number) => {
+    const plate = element("li", "", "route");
+    plate.append(element("h3", `Route ${number}`), element("p", "Waiting for an action"));
+    return plate;
+  }));
+  $("#order-title").textContent = "Setting the route";
+  $("#order-reason").textContent = "Three actions first, then eight votes. This usually takes 2 to 4 seconds.";
+  $("#order-source").textContent = "";
+  $("#ledger").hidden = true;
+  draw({ waiting: true });
 }
 
-function renderResult(payload) {
-  const { decision, candidates, timing } = payload;
-  const probability = clamp(decision.selectedProbability ?? 0);
-  const review = clamp(decision.humanReviewProbability ?? 0);
-  const urgency = clamp((decision.urgencyScore ?? 0) / 2);
+function show(run, { animate = false } = {}) {
+  current = run;
+  const { candidates, decision, route } = run;
+  board.dataset.state = route.outcome;
+  board.classList.remove("stale");
+  routes.replaceChildren(...candidates.map((item, index) => plateFor(item, index, run)));
 
-  document.querySelector("#selected-title").textContent = decision.selectedTitle;
-  document.querySelector("#selected-probability").textContent = asPercent(probability);
-  document.querySelector("#confidence-ring").style.setProperty("--selection", `${probability * 100}%`);
+  const held = route.outcome === "hold";
+  const number = candidates.findIndex((item) => item.id === decision.selectedId) + 1;
+  $("#order-title").textContent = held
+    ? `Route ${number} is stopped until a person approves it`
+    : `Route ${number} is clear and can start`;
+  $("#order-reason").textContent = reasonFor(run);
+  $("#order-source").textContent = sourceOf(run);
 
-  const candidateContainer = document.querySelector("#candidates");
-  candidateContainer.replaceChildren(
-    ...candidates.map((candidate, index) => {
-      const row = document.createElement("div");
-      row.className = `candidate ${candidate.id === decision.selectedId ? "selected" : ""}`;
-
-      const indexElement = document.createElement("span");
-      indexElement.className = "candidate-index";
-      indexElement.textContent = String(index + 1).padStart(2, "0");
-
-      const copy = document.createElement("div");
-      const title = document.createElement("strong");
-      title.textContent = candidate.title;
-      const action = document.createElement("p");
-      action.textContent = candidate.action;
-      copy.append(title, action);
-
-      const score = document.createElement("b");
-      score.textContent = asPercent(decision.alternatives?.[candidate.id] ?? 0);
-      row.append(indexElement, copy, score);
+  const { votes } = decision;
+  $("#ledger").hidden = !votes;
+  if (votes) {
+    const numberOf = (id) => candidates.findIndex((item) => item.id === id) + 1;
+    $("#ledger-title").textContent = votes.total === 8 ? "The eight votes" : `The ${votes.total} votes that came back, of 8`;
+    $("#ballots").replaceChildren(...votes.ballots.map((ballot, index) => {
+      const row = document.createElement("tr");
+      const head = element("th", index + 1);
+      head.scope = "row";
+      row.append(
+        head,
+        element("td", ballot.order.map(numberOf).join(", ")),
+        element("td", numberOf(ballot.choice)),
+        element("td", ballot.needsPerson ? "Yes" : "No"),
+        element("td", capital(ballot.urgency)),
+      );
       return row;
-    }),
-  );
-
-  document.querySelector("#review-value").textContent = asPercent(review);
-  document.querySelector("#review-meter").style.width = `${review * 100}%`;
-  document.querySelector("#urgency-value").textContent = urgencyLabel(decision.urgencyScore);
-  document.querySelector("#urgency-meter").style.width = `${urgency * 100}%`;
-  document.querySelector("#timing-value").textContent = `${timing.totalMs} ms`;
-  // Simulated latencies are fixed examples: label them instead of showing a fake breakdown.
-  document.querySelector("#timing-detail").textContent = payload.mode === "simulation"
-    ? "sample values"
-    : `C ${timing.cerebrasMs} / J ${timing.jevMs}`;
-
-  const needsReview = review >= 0.5;
-  document.querySelector("#route-label").textContent = needsReview
-    ? "Queue for human approval"
-    : "Ready for reversible execution";
-  document.querySelector("#route-code").textContent = needsReview
-    ? `if (review >= .50) queue("${decision.selectedId}")`
-    : `execute("${decision.selectedId}", { reversible: true })`;
-
-  emptyState.classList.add("hidden");
-  resultElement.classList.remove("hidden");
-}
-
-function asPercent(value) {
-  return `${Math.round(clamp(value) * 100)}%`;
-}
-
-function urgencyLabel(score) {
-  if (!Number.isFinite(score)) return "Unknown";
-  if (score >= 1.5) return "High";
-  if (score >= 0.65) return "Medium";
-  return "Low";
-}
-
-function clamp(value) {
-  return Math.max(0, Math.min(1, Number(value) || 0));
-}
-
-function minimumDelay(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-registerWebMcpTool();
-
-function registerWebMcpTool() {
-  const context = document.modelContext;
-  if (!context?.registerTool) return;
-
-  try {
-    void Promise.resolve(context.registerTool({
-      name: "run_decision_pipeline",
-      title: "Run decision pipeline",
-      description:
-        "Generate three candidate actions for a situation, evaluate them, and update the visible PulseRoute decision trace.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          scenario: {
-            type: "string",
-            minLength: 12,
-            maxLength: 2000,
-            description: "The current situation that needs a next action.",
-          },
-        },
-        required: ["scenario"],
-        additionalProperties: false,
-      },
-      annotations: {
-        readOnlyHint: false,
-        untrustedContentHint: false,
-      },
-      async execute(input) {
-        if (!input || typeof input !== "object") throw new Error("Input must be an object");
-        return await decideScenario(input.scenario);
-      },
-    })).catch((error) => console.warn("WebMCP registration failed", error));
-  } catch (error) {
-    console.warn("WebMCP registration failed", error);
+    }));
   }
+  $("#route-code").textContent = JSON.stringify(
+    {
+      action: decision.selectedId,
+      outcome: route.outcome,
+      reasons: route.reasons,
+      ...(votes && { votes: { total: votes.total, ...votes.byAction, review: votes.review } }),
+    },
+    null,
+    2,
+  );
+  draw({ selected: number - 1, outcome: route.outcome, animate });
+}
+
+function plateFor(item, index, { decision, route }) {
+  const isSelected = item.id === decision.selectedId;
+  const plate = element("li", "", isSelected ? "route selected" : "route");
+  const title = element("h3");
+  const foldable = narrow.matches && !isSelected;
+  const name = foldable ? title.appendChild(element("button", item.title)) : title;
+  if (!foldable) title.textContent = item.title;
+  name.prepend(element("span", `${index + 1} `, "number"));
+  if (foldable) {
+    plate.classList.add("folded");
+    name.type = "button";
+    name.setAttribute("aria-expanded", "false");
+    name.addEventListener("click", () => {
+      name.setAttribute("aria-expanded", String(!plate.classList.toggle("folded")));
+    });
+  }
+  plate.append(title, element("p", item.action));
+  if (item.fact) {
+    const fact = element("p", "Based on ", "fact");
+    fact.append(element("q", item.fact));
+    plate.append(fact);
+  }
+
+  const { votes } = decision;
+  const share = decision.alternatives?.[item.id];
+  if (votes) {
+    const count = votes.byAction[item.id];
+    const tally = element("p", "", "tally");
+    const lamps = element("span", "", "lamps");
+    lamps.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < votes.total; i += 1) lamps.append(element("i", "", i < count ? "on" : ""));
+    tally.append(lamps, element("strong", `${count} of ${votes.total} votes`));
+    plate.append(tally);
+  } else if (Number.isFinite(share)) {
+    plate.append(element("p", `${Math.round(share * 100)}% probability`, "tally"));
+  }
+  if (isSelected) plate.setAttribute("aria-current", "true");
+  if (isSelected && route.outcome === "hold") plate.classList.add("held");
+  return plate;
+}
+
+function reasonFor({ decision, route, candidates }) {
+  const { votes } = decision;
+  if (route.reasons.includes("no_model")) {
+    return "No model read this text, so the three actions are generic and a person has to choose.";
+  }
+  const sentences = [];
+  if (votes) {
+    const lead = votes.byAction[decision.selectedId];
+    if (route.reasons.includes("split_vote")) {
+      sentences.push(`The votes are split: the leading action has ${lead} of ${votes.total}, below the 60% the rule asks for.`);
+    }
+    if (route.reasons.includes("review_requested")) {
+      sentences.push(`${votes.review} of ${votes.total} votes ask for a person; the rule accepts 35% at most.`);
+    }
+    if (route.outcome === "clear") {
+      sentences.push(`${lead} of ${votes.total} votes chose it and ${votes.review || "none"} asked for a person.`);
+    }
+    const [urgency, count] = Object.entries(votes.urgency).reduce((best, entry) => (entry[1] >= best[1] ? entry : best));
+    sentences.push(`Urgency: ${urgency}, ${count} of ${votes.total} votes.`);
+  } else {
+    const percent = (value) => `${Math.round((value ?? 0) * 100)}%`;
+    const chosen = candidates.find((item) => item.id === decision.selectedId);
+    sentences.push(`“${chosen.title}” leads with ${percent(decision.selectedProbability)}; need for a person: ${percent(decision.humanReviewProbability)}.`);
+  }
+  return sentences.join(" ");
+}
+
+function sourceOf(run) {
+  if (run.mode === "simulation") {
+    return run.modelFailed ? "The model did not answer in time. Try again in a moment." : "The model cannot be reached from here.";
+  }
+  const seconds = (run.timing.totalMs / 1000).toFixed(1);
+  const by = `Actions by ${run.models.generator}, choice by ${run.models.judge}, ${seconds} s.`;
+  if (run.mode !== "recorded") return `Live answer. ${by}`;
+  const day = new Date(`${run.recordedOn}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const failed = run.modelFailed ? "The model did not answer, so this is a recorded run" : "Recorded run";
+  return `${failed}, ${day}. ${by}`;
+}
+
+function draw(next) {
+  drawTracks(parts, next);
+  view = { ...next, animate: false };
+}
+
+function element(name, text = "", className = "") {
+  const item = document.createElement(name);
+  if (text !== "") item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+
+function capital(word) {
+  return word[0].toUpperCase() + word.slice(1);
+}
+
+// Lets a browser agent use the page through WebMCP, where it exists.
+try {
+  const registered = document.modelContext?.registerTool?.({
+    name: "set_route",
+    title: "Set the route",
+    description: "Propose three actions for a situation, count eight model votes and show whether the chosen action is clear or waits for a person.",
+    inputSchema: {
+      type: "object",
+      properties: { scenario: { type: "string", minLength: 12, maxLength: 2000, description: "The situation that needs a next action." } },
+      required: ["scenario"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, untrustedContentHint: true },
+    execute: async ({ scenario }) => {
+      const { mode, decision, route } = await decide(scenario);
+      return { mode, action: decision.selectedTitle, votes: decision.votes?.byAction ?? null, route };
+    },
+  });
+  void Promise.resolve(registered).catch((error) => console.warn("WebMCP registration failed", error));
+} catch (error) {
+  console.warn("WebMCP registration failed", error);
 }

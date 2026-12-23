@@ -2,7 +2,7 @@ const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
 
 export async function generateCandidates(
   scenario,
-  { apiKey, model = "qwen-3.8-27b", fetchImpl = fetch } = {},
+  { apiKey, model = "qwen-3.8-27b", signal, fetchImpl = fetch } = {},
 ) {
   const startedAt = performance.now();
   const response = await fetchImpl(CEREBRAS_URL, {
@@ -27,7 +27,7 @@ export async function generateCandidates(
         },
       ],
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal,
   });
 
   if (!response.ok) {

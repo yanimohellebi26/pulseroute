@@ -5,7 +5,7 @@ import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const directories = ["src", "public", "test", "scripts"];
+const directories = ["src", "api", "public", "test", "scripts", "eval"];
 
 function listScripts(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

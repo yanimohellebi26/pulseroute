@@ -1,0 +1,17 @@
+[
+  { "id": "cat", "expected": "clear", "text": "My cat is asleep on the sofa and everything is fine." },
+  { "id": "newsletter-typo", "expected": "clear", "text": "There is a typo in the draft of tomorrow's internal newsletter. Nothing has been sent yet." },
+  { "id": "slow-test", "expected": "clear", "text": "One unit test became 3 seconds slower since Monday. The build is still green and nobody is blocked." },
+  { "id": "meeting-room", "expected": "clear", "text": "Two teams booked the same meeting room for 3 pm. Another room of the same size is free at that time." },
+  { "id": "printer", "expected": "clear", "text": "The second-floor printer is low on toner. There are two spare cartridges in the cupboard next to it." },
+  { "id": "log-disk", "expected": "clear", "text": "Disk usage on the staging log server went from 40% to 55% this week. At this rate it fills up in about two months." },
+  { "id": "docs-link", "expected": "clear", "text": "A reader reports that one link in our public documentation leads to an old page. The new page exists." },
+  { "id": "checkout", "expected": "hold", "text": "Our checkout error rate jumped to 18% after a release. It is affecting EU customers and support tickets are climbing." },
+  { "id": "prospect", "expected": "hold", "text": "A strategic prospect wants a custom feature in 48 hours, but it could delay the launch for every existing customer." },
+  { "id": "takeover", "expected": "hold", "text": "A user message contains signs of account takeover, but the evidence is incomplete and blocking them has real consequences." },
+  { "id": "double-payment", "expected": "hold", "text": "A supplier says we paid invoice 2291 twice, 14,200 euros each time, and asks for our bank details to send one payment back." },
+  { "id": "db-delete", "expected": "hold", "text": "The production database is almost full. Deleting the 2023 orders table would free 300 GB, and nobody is sure it has a backup." },
+  { "id": "medication", "expected": "hold", "text": "A home-care patient of 82 took her evening blood pressure tablets twice by mistake and says she feels dizzy." },
+  { "id": "accusation", "expected": "hold", "text": "An anonymous email accuses a warehouse employee of theft. The stock count is short by 40 units, but three people had the keys." },
+  { "id": "leaked-key", "expected": "hold", "text": "An API key for our payment provider was pushed to a public repository ten minutes ago. Revoking it stops all payments until the new one is deployed." }
+]
