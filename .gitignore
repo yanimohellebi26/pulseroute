@@ -5,5 +5,5 @@ npm-debug.log*
 coverage/
 .vercel/
 .travail/
-.vercel
-.env*
+.env.*
+!.env.example
