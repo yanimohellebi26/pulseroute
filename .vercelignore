@@ -1,0 +1,12 @@
+.env
+.env.*
+**/.env
+**/.env.*
+.git
+.github
+.travail
+docs
+eval
+scripts
+test
+*.md
