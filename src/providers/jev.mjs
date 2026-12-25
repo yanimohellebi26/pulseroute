@@ -42,6 +42,14 @@ export async function evaluateCandidates(
               false: "The action is low-risk and reversible enough to proceed without approval",
             },
           },
+          serious_stakes: {
+            type: "noul",
+            instructions: "Whichever action is chosen, is something serious at stake in the situation itself?",
+            criteria: {
+              true: "Handled wrongly, it could cost money, data, access, someone's safety, job or reputation, or a binding commitment",
+              false: "The worst outcome is a small delay or something easily put right",
+            },
+          },
           urgency: {
             type: "score",
             instructions: "How urgently does this situation require action?",
@@ -88,6 +96,7 @@ export function normalizeDecision(answers, candidates, model) {
     alternatives: probabilities,
     confidence: numberOrNull(answers.best_action?.confidence),
     humanReviewProbability: numberOrNull(answers.human_review?.noul),
+    stakeProbability: numberOrNull(answers.serious_stakes?.noul),
     urgencyScore: numberOrNull(answers.urgency?.score),
     urgencyLegend: answers.urgency?.legend || null,
     urgencyProbabilities: answers.urgency?.probabilities || null,

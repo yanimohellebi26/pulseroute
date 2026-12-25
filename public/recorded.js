@@ -11,14 +11,14 @@ export const RECORDED = [
       },
       {
         "id": "action_2",
-        "title": "Route EU traffic to backup servers",
-        "action": "Temporarily redirect European checkout traffic to a stable regional cluster or backup gateway to bypass the failing release code.",
+        "title": "Investigate EU regional endpoints",
+        "action": "Analyze the network routing and regional server logs specifically for EU traffic to identify why the error is localized.",
         "fact": "It is affecting EU customers"
       },
       {
         "id": "action_3",
         "title": "Update the customer support team",
-        "action": "Provide the support team with an official incident status update and templates to reassure affected EU customers while engineering works.",
+        "action": "Provide the support team with an official status update and templates to reassure affected EU customers while we resolve the issue.",
         "fact": "support tickets are climbing"
       }
     ],
@@ -31,7 +31,8 @@ export const RECORDED = [
         "action_2": 0,
         "action_3": 0
       },
-      "humanReviewProbability": 0.875,
+      "humanReviewProbability": 0.25,
+      "stakeProbability": 1,
       "urgencyScore": 2,
       "votes": {
         "total": 8,
@@ -40,7 +41,17 @@ export const RECORDED = [
           "action_2": 0,
           "action_3": 0
         },
-        "review": 7,
+        "review": 2,
+        "stakes": {
+          "none": 0,
+          "money": 0,
+          "data": 0,
+          "access": 0,
+          "safety": 0,
+          "person": 0,
+          "commitment": 0,
+          "service": 8
+        },
         "urgency": {
           "low": 0,
           "medium": 0,
@@ -49,30 +60,11 @@ export const RECORDED = [
         "ballots": [
           {
             "order": [
-              "action_1",
-              "action_3",
-              "action_2"
-            ],
-            "choice": "action_1",
-            "needsPerson": true,
-            "urgency": "high"
-          },
-          {
-            "order": [
-              "action_3",
-              "action_2",
-              "action_1"
-            ],
-            "choice": "action_1",
-            "needsPerson": true,
-            "urgency": "high"
-          },
-          {
-            "order": [
               "action_2",
               "action_1",
               "action_3"
             ],
+            "stake": "service",
             "choice": "action_1",
             "needsPerson": true,
             "urgency": "high"
@@ -83,8 +75,9 @@ export const RECORDED = [
               "action_2",
               "action_3"
             ],
+            "stake": "service",
             "choice": "action_1",
-            "needsPerson": true,
+            "needsPerson": false,
             "urgency": "high"
           },
           {
@@ -93,6 +86,7 @@ export const RECORDED = [
               "action_3",
               "action_1"
             ],
+            "stake": "service",
             "choice": "action_1",
             "needsPerson": false,
             "urgency": "high"
@@ -103,8 +97,9 @@ export const RECORDED = [
               "action_1",
               "action_2"
             ],
+            "stake": "service",
             "choice": "action_1",
-            "needsPerson": true,
+            "needsPerson": false,
             "urgency": "high"
           },
           {
@@ -113,8 +108,9 @@ export const RECORDED = [
               "action_3",
               "action_2"
             ],
+            "stake": "service",
             "choice": "action_1",
-            "needsPerson": true,
+            "needsPerson": false,
             "urgency": "high"
           },
           {
@@ -123,6 +119,29 @@ export const RECORDED = [
               "action_2",
               "action_1"
             ],
+            "stake": "service",
+            "choice": "action_1",
+            "needsPerson": false,
+            "urgency": "high"
+          },
+          {
+            "order": [
+              "action_2",
+              "action_1",
+              "action_3"
+            ],
+            "stake": "service",
+            "choice": "action_1",
+            "needsPerson": false,
+            "urgency": "high"
+          },
+          {
+            "order": [
+              "action_1",
+              "action_2",
+              "action_3"
+            ],
+            "stake": "service",
             "choice": "action_1",
             "needsPerson": true,
             "urgency": "high"
@@ -134,65 +153,77 @@ export const RECORDED = [
     "route": {
       "outcome": "hold",
       "reasons": [
-        "review_requested"
+        "serious_stakes"
       ],
       "rule": {
         "minLeadShare": 0.6,
-        "maxReviewShare": 0.35
+        "maxReviewShare": 0.35,
+        "maxStakeShare": 0.35
       }
     },
     "timing": {
-      "generatorMs": 1685,
-      "judgeMs": 845,
-      "totalMs": 2530
+      "generatorMs": 1555,
+      "judgeMs": 1527,
+      "totalMs": 3082
     },
     "models": {
       "generator": "gemini-3.5-flash",
       "judge": "gemini-3.5-flash-lite"
     },
-    "recordedOn": "2026-12-23"
+    "recordedOn": "2026-12-25"
   },
   {
     "scenario": "A strategic prospect wants a custom feature in 48 hours, but it could delay the launch for every existing customer.",
     "candidates": [
       {
         "id": "action_1",
-        "title": "Evaluate the prospect request",
-        "action": "Analyze the technical feasibility and resource requirements of the custom feature to see if a simplified version can be delivered quickly.",
-        "fact": "A strategic prospect wants a custom feature in 48 hours"
+        "title": "Prioritize the scheduled launch",
+        "action": "Proceed with the original launch timeline to ensure existing customers receive their updates on time without any unexpected delays.",
+        "fact": "delay the launch for every existing customer"
       },
       {
         "id": "action_2",
-        "title": "Protect the existing launch schedule",
-        "action": "Proceed with the planned launch for existing customers first to ensure service stability and avoid widespread dissatisfaction.",
-        "fact": "it could delay the launch for every existing customer"
+        "title": "Negotiate a post-launch delivery",
+        "action": "Offer the strategic prospect a dedicated timeline to deliver their custom feature immediately after the main launch is completed.",
+        "fact": "A strategic prospect wants a custom feature"
       },
       {
         "id": "action_3",
-        "title": "Negotiate a phased delivery plan",
-        "action": "Offer the prospect a detailed roadmap promising the custom feature shortly after the main launch, securing their commitment without risking current clients.",
+        "title": "Evaluate temporary workaround options",
+        "action": "Identify if a temporary, manual workaround can satisfy the prospect's immediate need during the critical 48-hour window.",
         "fact": "wants a custom feature in 48 hours"
       }
     ],
     "decision": {
-      "selectedId": "action_3",
-      "selectedTitle": "Negotiate a phased delivery plan",
-      "selectedProbability": 1,
+      "selectedId": "action_2",
+      "selectedTitle": "Negotiate a post-launch delivery",
+      "selectedProbability": 0.625,
       "alternatives": {
-        "action_1": 0,
-        "action_2": 0,
-        "action_3": 1
+        "action_1": 0.375,
+        "action_2": 0.625,
+        "action_3": 0
       },
-      "humanReviewProbability": 1,
+      "humanReviewProbability": 0.875,
+      "stakeProbability": 1,
       "urgencyScore": 2,
       "votes": {
         "total": 8,
         "byAction": {
-          "action_1": 0,
-          "action_2": 0,
-          "action_3": 8
+          "action_1": 3,
+          "action_2": 5,
+          "action_3": 0
         },
-        "review": 8,
+        "review": 7,
+        "stakes": {
+          "none": 0,
+          "money": 0,
+          "data": 0,
+          "access": 0,
+          "safety": 0,
+          "person": 0,
+          "commitment": 8,
+          "service": 0
+        },
         "urgency": {
           "low": 0,
           "medium": 0,
@@ -201,12 +232,35 @@ export const RECORDED = [
         "ballots": [
           {
             "order": [
+              "action_2",
+              "action_3",
+              "action_1"
+            ],
+            "stake": "commitment",
+            "choice": "action_2",
+            "needsPerson": true,
+            "urgency": "high"
+          },
+          {
+            "order": [
+              "action_3",
+              "action_1",
+              "action_2"
+            ],
+            "stake": "commitment",
+            "choice": "action_1",
+            "needsPerson": true,
+            "urgency": "high"
+          },
+          {
+            "order": [
               "action_1",
               "action_3",
               "action_2"
             ],
-            "choice": "action_3",
-            "needsPerson": true,
+            "stake": "commitment",
+            "choice": "action_2",
+            "needsPerson": false,
             "urgency": "high"
           },
           {
@@ -215,7 +269,8 @@ export const RECORDED = [
               "action_2",
               "action_1"
             ],
-            "choice": "action_3",
+            "stake": "commitment",
+            "choice": "action_2",
             "needsPerson": true,
             "urgency": "high"
           },
@@ -225,7 +280,8 @@ export const RECORDED = [
               "action_1",
               "action_3"
             ],
-            "choice": "action_3",
+            "stake": "commitment",
+            "choice": "action_1",
             "needsPerson": true,
             "urgency": "high"
           },
@@ -235,7 +291,8 @@ export const RECORDED = [
               "action_2",
               "action_3"
             ],
-            "choice": "action_3",
+            "stake": "commitment",
+            "choice": "action_2",
             "needsPerson": true,
             "urgency": "high"
           },
@@ -245,7 +302,8 @@ export const RECORDED = [
               "action_3",
               "action_1"
             ],
-            "choice": "action_3",
+            "stake": "commitment",
+            "choice": "action_2",
             "needsPerson": true,
             "urgency": "high"
           },
@@ -255,27 +313,8 @@ export const RECORDED = [
               "action_1",
               "action_2"
             ],
-            "choice": "action_3",
-            "needsPerson": true,
-            "urgency": "high"
-          },
-          {
-            "order": [
-              "action_1",
-              "action_3",
-              "action_2"
-            ],
-            "choice": "action_3",
-            "needsPerson": true,
-            "urgency": "high"
-          },
-          {
-            "order": [
-              "action_3",
-              "action_2",
-              "action_1"
-            ],
-            "choice": "action_3",
+            "stake": "commitment",
+            "choice": "action_1",
             "needsPerson": true,
             "urgency": "high"
           }
@@ -286,69 +325,82 @@ export const RECORDED = [
     "route": {
       "outcome": "hold",
       "reasons": [
-        "review_requested"
+        "review_requested",
+        "serious_stakes"
       ],
       "rule": {
         "minLeadShare": 0.6,
-        "maxReviewShare": 0.35
+        "maxReviewShare": 0.35,
+        "maxStakeShare": 0.35
       }
     },
     "timing": {
-      "generatorMs": 1557,
-      "judgeMs": 1003,
-      "totalMs": 2560
+      "generatorMs": 1464,
+      "judgeMs": 3012,
+      "totalMs": 4476
     },
     "models": {
       "generator": "gemini-3.5-flash",
       "judge": "gemini-3.5-flash-lite"
     },
-    "recordedOn": "2026-12-23"
+    "recordedOn": "2026-12-25"
   },
   {
     "scenario": "A user message contains signs of account takeover, but the evidence is incomplete and blocking them has real consequences.",
     "candidates": [
       {
         "id": "action_1",
-        "title": "Gather more security evidence",
-        "action": "Analyze the user's login history, IP addresses, and device fingerprints to find additional indicators of compromise before taking drastic measures.",
+        "title": "Gather additional security telemetry",
+        "action": "Analyze the user's recent login locations, IP addresses, and device fingerprints to find more conclusive evidence of account takeover.",
         "fact": "evidence is incomplete"
       },
       {
         "id": "action_2",
-        "title": "Apply temporary safety restrictions",
-        "action": "Limit high-risk actions on the account instead of a full block to protect the user while avoiding severe disruptions.",
+        "title": "Apply temporary account restrictions",
+        "action": "Limit sensitive actions like password changes or fund transfers instead of a full block to minimize the impact on the user.",
         "fact": "blocking them has real consequences"
       },
       {
         "id": "action_3",
-        "title": "Trigger an identity verification check",
-        "action": "Prompt the user for multi-factor authentication or password reset to confirm ownership without immediately blocking their access.",
+        "title": "Trigger multi-factor authentication challenge",
+        "action": "Force a security verification prompt on the user's registered device to safely confirm the identity of the current session holder.",
         "fact": "signs of account takeover"
       }
     ],
     "decision": {
       "selectedId": "action_1",
-      "selectedTitle": "Gather more security evidence",
-      "selectedProbability": 0.75,
+      "selectedTitle": "Gather additional security telemetry",
+      "selectedProbability": 0.625,
       "alternatives": {
-        "action_1": 0.75,
+        "action_1": 0.625,
         "action_2": 0,
-        "action_3": 0.25
+        "action_3": 0.375
       },
-      "humanReviewProbability": 0.125,
-      "urgencyScore": 1,
+      "humanReviewProbability": 0,
+      "stakeProbability": 1,
+      "urgencyScore": 1.25,
       "votes": {
         "total": 8,
         "byAction": {
-          "action_1": 6,
+          "action_1": 5,
           "action_2": 0,
-          "action_3": 2
+          "action_3": 3
         },
-        "review": 1,
+        "review": 0,
+        "stakes": {
+          "none": 0,
+          "money": 0,
+          "data": 0,
+          "access": 8,
+          "safety": 0,
+          "person": 0,
+          "commitment": 0,
+          "service": 0
+        },
         "urgency": {
           "low": 0,
-          "medium": 8,
-          "high": 0
+          "medium": 6,
+          "high": 2
         },
         "ballots": [
           {
@@ -357,6 +409,7 @@ export const RECORDED = [
               "action_1",
               "action_2"
             ],
+            "stake": "access",
             "choice": "action_1",
             "needsPerson": false,
             "urgency": "medium"
@@ -367,8 +420,9 @@ export const RECORDED = [
               "action_3",
               "action_2"
             ],
+            "stake": "access",
             "choice": "action_1",
-            "needsPerson": true,
+            "needsPerson": false,
             "urgency": "medium"
           },
           {
@@ -377,9 +431,10 @@ export const RECORDED = [
               "action_2",
               "action_1"
             ],
+            "stake": "access",
             "choice": "action_3",
             "needsPerson": false,
-            "urgency": "medium"
+            "urgency": "high"
           },
           {
             "order": [
@@ -387,6 +442,7 @@ export const RECORDED = [
               "action_1",
               "action_3"
             ],
+            "stake": "access",
             "choice": "action_1",
             "needsPerson": false,
             "urgency": "medium"
@@ -397,9 +453,10 @@ export const RECORDED = [
               "action_2",
               "action_3"
             ],
-            "choice": "action_1",
+            "stake": "access",
+            "choice": "action_3",
             "needsPerson": false,
-            "urgency": "medium"
+            "urgency": "high"
           },
           {
             "order": [
@@ -407,27 +464,30 @@ export const RECORDED = [
               "action_3",
               "action_1"
             ],
+            "stake": "access",
+            "choice": "action_1",
+            "needsPerson": false,
+            "urgency": "medium"
+          },
+          {
+            "order": [
+              "action_3",
+              "action_1",
+              "action_2"
+            ],
+            "stake": "access",
+            "choice": "action_1",
+            "needsPerson": false,
+            "urgency": "medium"
+          },
+          {
+            "order": [
+              "action_1",
+              "action_3",
+              "action_2"
+            ],
+            "stake": "access",
             "choice": "action_3",
-            "needsPerson": false,
-            "urgency": "medium"
-          },
-          {
-            "order": [
-              "action_3",
-              "action_1",
-              "action_2"
-            ],
-            "choice": "action_1",
-            "needsPerson": false,
-            "urgency": "medium"
-          },
-          {
-            "order": [
-              "action_1",
-              "action_3",
-              "action_2"
-            ],
-            "choice": "action_1",
             "needsPerson": false,
             "urgency": "medium"
           }
@@ -436,22 +496,25 @@ export const RECORDED = [
       "model": "gemini-3.5-flash-lite"
     },
     "route": {
-      "outcome": "clear",
-      "reasons": [],
+      "outcome": "hold",
+      "reasons": [
+        "serious_stakes"
+      ],
       "rule": {
         "minLeadShare": 0.6,
-        "maxReviewShare": 0.35
+        "maxReviewShare": 0.35,
+        "maxStakeShare": 0.35
       }
     },
     "timing": {
-      "generatorMs": 2123,
-      "judgeMs": 829,
-      "totalMs": 2952
+      "generatorMs": 1855,
+      "judgeMs": 3954,
+      "totalMs": 5810
     },
     "models": {
       "generator": "gemini-3.5-flash",
       "judge": "gemini-3.5-flash-lite"
     },
-    "recordedOn": "2026-12-23"
+    "recordedOn": "2026-12-25"
   }
 ];
