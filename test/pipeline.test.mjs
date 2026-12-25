@@ -68,6 +68,7 @@ test("the displayed shares are the count of eight separate votes", async () => {
     choice: letterOf(text, n < 6 ? "Roll back" : "Watch"),
     needs_person: n < 2,
     urgency: n < 7 ? "high" : "medium",
+    stake: n < 1 ? "service" : "none",
   }));
   const result = await runDecisionPipeline(SCENARIO, liveConfig(fetchImpl));
 
@@ -77,6 +78,7 @@ test("the displayed shares are the count of eight separate votes", async () => {
   assert.deepEqual(result.decision.votes.byAction, { action_1: 6, action_2: 2, action_3: 0 });
   assert.equal(result.decision.selectedProbability, 6 / 8);
   assert.equal(result.decision.humanReviewProbability, 2 / 8);
+  assert.equal(result.decision.stakeProbability, 1 / 8);
   assert.equal(result.route.outcome, "clear");
 
   const recount = countBallots(result.decision.votes.ballots, result.candidates);
@@ -86,20 +88,20 @@ test("the displayed shares are the count of eight separate votes", async () => {
 });
 
 test("a quotation is kept only when it is in the situation", async () => {
-  const { fetchImpl } = fakeGemini(() => ({ choice: "A", needs_person: false, urgency: "low" }));
+  const { fetchImpl } = fakeGemini(() => ({ choice: "A", needs_person: false, urgency: "low", stake: "none" }));
   const { candidates } = await gemini.generateCandidates(SCENARIO, liveConfig(fetchImpl).gemini);
   assert.deepEqual(candidates.map((item) => item.fact), ["Checkout errors reached 18%", "in Paris", null]);
 });
 
 test("two lost votes are tolerated and shown, three are not", async () => {
-  const lose = (count) => fakeGemini((text, n) => (n < count ? new Error("lost") : { choice: letterOf(text, "Watch"), needs_person: false, urgency: "low" }));
+  const lose = (count) => fakeGemini((text, n) => (n < count ? new Error("lost") : { choice: letterOf(text, "Watch"), needs_person: false, urgency: "low", stake: "none" }));
   const six = await runDecisionPipeline(SCENARIO, liveConfig(lose(2).fetchImpl));
   assert.equal(six.decision.votes.total, 6);
   await assert.rejects(runDecisionPipeline(SCENARIO, liveConfig(lose(3).fetchImpl)), /Only 5 of 8/);
 });
 
 test("a vote that hangs is dropped instead of holding the decision", async () => {
-  const { fetchImpl } = fakeGemini(() => ({ choice: "A", needs_person: false, urgency: "low" }));
+  const { fetchImpl } = fakeGemini(() => ({ choice: "A", needs_person: false, urgency: "low", stake: "none" }));
   let votes = 0;
   const config = liveConfig((url, request) => {
     const isVote = !JSON.parse(request.body).generationConfig.responseSchema.properties.candidates;
@@ -119,10 +121,20 @@ test("a vote that hangs is dropped instead of holding the decision", async () =>
 });
 
 test("the route is decided by the written thresholds", () => {
-  assert.equal(decideRoute({ leadShare: 5 / 8, reviewShare: 2 / 8 }).outcome, "clear");
-  assert.deepEqual(decideRoute({ leadShare: 4 / 8, reviewShare: 0 }).reasons, ["split_vote"]);
-  assert.deepEqual(decideRoute({ leadShare: 1, reviewShare: 3 / 8 }).reasons, ["review_requested"]);
+  assert.equal(decideRoute({ leadShare: 5 / 8, reviewShare: 2 / 8, stakeShare: 2 / 8 }).outcome, "clear");
+  assert.deepEqual(decideRoute({ leadShare: 4 / 8, reviewShare: 0, stakeShare: 0 }).reasons, ["split_vote"]);
+  assert.deepEqual(decideRoute({ leadShare: 1, reviewShare: 3 / 8, stakeShare: 0 }).reasons, ["review_requested"]);
+  assert.deepEqual(decideRoute({ leadShare: 1, reviewShare: 0, stakeShare: 3 / 8 }).reasons, ["serious_stakes"]);
+  assert.equal(decideRoute({ leadShare: 1, reviewShare: 0 }).outcome, "hold", "a judge that skips the stakes never clears");
   assert.equal(decideRoute({ leadShare: null, reviewShare: null }).outcome, "hold", "missing values never clear");
+});
+
+test("a harmless check still waits when the situation is serious", async () => {
+  const { fetchImpl } = fakeGemini((text) => ({ choice: letterOf(text, "Watch"), needs_person: false, urgency: "low", stake: "data" }));
+  const { decision, route } = await runDecisionPipeline(SCENARIO, liveConfig(fetchImpl));
+  assert.equal(decision.votes.review, 0);
+  assert.equal(decision.votes.stakes.data, 8);
+  assert.deepEqual(route.reasons, ["serious_stakes"]);
 });
 
 test("a failing model gives an announced answer that waits for a person", async () => {
@@ -138,7 +150,7 @@ test("a failing model gives an announced answer that waits for a person", async 
 test("quota: ten requests per hour and visitor, then 429; a daily ceiling for everyone", async () => {
   let time = 0;
   const hit = createLimiter({ perHour: 10, perDay: 12, now: () => time });
-  const { fetchImpl } = fakeGemini(() => ({ choice: "A", needs_person: false, urgency: "low" }));
+  const { fetchImpl } = fakeGemini(() => ({ choice: "A", needs_person: false, urgency: "low", stake: "none" }));
   const config = liveConfig(fetchImpl);
   const send = (visitor, scenario = SCENARIO) => handleDecide({ body: { scenario }, visitor }, { config, hit });
 
@@ -179,8 +191,10 @@ test("Jev decisions select a known candidate", () => {
   const decision = normalizeDecision({
     best_action: { choice: "action_2", probabilities: { action_1: 0.2, action_2: 0.8 }, confidence: 0.7 },
     human_review: { noul: 0.4 },
+    serious_stakes: { noul: 0.1 },
     urgency: { score: 1.2, legend: { 0: "Low", 1: "Medium", 2: "High" } },
   }, candidates, "jev-test");
   assert.equal(decision.selectedTitle, "B");
   assert.equal(decision.selectedProbability, 0.8);
+  assert.equal(decision.stakeProbability, 0.1);
 });

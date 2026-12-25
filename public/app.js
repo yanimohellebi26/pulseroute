@@ -11,6 +11,10 @@ const board = $("#board");
 const routes = $("#routes");
 const parts = { board, field: $("#field"), svg: $("#tracks"), routes };
 
+const STAKE_WORDS = {
+  money: "money", data: "data", access: "access or security", safety: "someone’s safety",
+  person: "someone’s job or reputation", commitment: "a binding commitment", service: "a service customers rely on",
+};
 const narrow = matchMedia("(max-width: 600px)"); // there, routes not chosen fold to title and votes
 const CLIENT_TIMEOUT_MS = 25_000;
 let current = null; // the run on the board
@@ -138,6 +142,7 @@ function show(run, { animate = false } = {}) {
         head,
         element("td", ballot.order.map(numberOf).join(", ")),
         element("td", numberOf(ballot.choice)),
+        element("td", ballot.stake === "none" ? "Nothing serious" : capital(STAKE_WORDS[ballot.stake])),
         element("td", ballot.needsPerson ? "Yes" : "No"),
         element("td", capital(ballot.urgency)),
       );
@@ -149,7 +154,7 @@ function show(run, { animate = false } = {}) {
       action: decision.selectedId,
       outcome: route.outcome,
       reasons: route.reasons,
-      ...(votes && { votes: { total: votes.total, ...votes.byAction, review: votes.review } }),
+      ...(votes && { votes: { total: votes.total, ...votes.byAction, review: votes.review, at_stake: votes.total - votes.stakes.none } }),
     },
     null,
     2,
@@ -210,17 +215,21 @@ function reasonFor({ decision, route, candidates }) {
       sentences.push(`The votes are split: the leading action has ${lead} of ${votes.total}, below the 60% the rule asks for.`);
     }
     if (route.reasons.includes("review_requested")) {
-      sentences.push(`${votes.review} of ${votes.total} votes ask for a person; the rule accepts 35% at most.`);
+      sentences.push(`${votes.review} of ${votes.total} votes want a person to approve this action; the rule accepts 35% at most.`);
+    }
+    if (route.reasons.includes("serious_stakes")) {
+      const [kind] = Object.entries(votes.stakes).filter(([name]) => name !== "none").reduce((best, entry) => (entry[1] > best[1] ? entry : best));
+      sentences.push(`${votes.total - votes.stakes.none} of ${votes.total} votes see something serious at stake, mostly ${STAKE_WORDS[kind]}; the rule accepts 35% at most.`);
     }
     if (route.outcome === "clear") {
-      sentences.push(`${lead} of ${votes.total} votes chose it and ${votes.review || "none"} asked for a person.`);
+      sentences.push(`${lead} of ${votes.total} votes chose it, ${votes.review || "none"} asked for a person and ${votes.total - votes.stakes.none || "none"} saw anything serious at stake.`);
     }
     const [urgency, count] = Object.entries(votes.urgency).reduce((best, entry) => (entry[1] >= best[1] ? entry : best));
     sentences.push(`Urgency: ${urgency}, ${count} of ${votes.total} votes.`);
   } else {
     const percent = (value) => `${Math.round((value ?? 0) * 100)}%`;
     const chosen = candidates.find((item) => item.id === decision.selectedId);
-    sentences.push(`“${chosen.title}” leads with ${percent(decision.selectedProbability)}; need for a person: ${percent(decision.humanReviewProbability)}.`);
+    sentences.push(`“${chosen.title}” leads with ${percent(decision.selectedProbability)}; need for a person: ${percent(decision.humanReviewProbability)}; serious stakes: ${percent(decision.stakeProbability)}.`);
   }
   return sentences.join(" ");
 }

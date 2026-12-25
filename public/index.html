@@ -64,7 +64,7 @@
           </p>
           <table>
             <thead>
-              <tr><th scope="col">Vote</th><th scope="col">Order shown</th><th scope="col">Route chosen</th><th scope="col">Asks for a person</th><th scope="col">Urgency</th></tr>
+              <tr><th scope="col">Vote</th><th scope="col">Order shown</th><th scope="col">Route chosen</th><th scope="col">At stake</th><th scope="col">Asks for a person</th><th scope="col">Urgency</th></tr>
             </thead>
             <tbody id="ballots"></tbody>
           </table>
@@ -72,8 +72,9 @@
         <div>
           <h2>The rule</h2>
           <p class="note">
-            A route is clear when its action has at least 60% of the votes and no more than 35% of
-            the votes ask for a person. Otherwise it stops. The rule is written in the code; the
+            A route is clear when its action has at least 60% of the votes, no more than 35% of the
+            votes want a person to approve it, and no more than 35% see something serious at stake in
+            the situation. Otherwise it stops, even if the action is only a check. The rule is written in the code; the
             model never sees it.
           </p>
           <h3>What your software receives</h3>

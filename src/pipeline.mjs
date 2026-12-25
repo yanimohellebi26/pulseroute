@@ -31,6 +31,7 @@ export async function runDecisionPipeline(scenario, config, dependencies = {}) {
     route: decideRoute({
       leadShare: decision.selectedProbability,
       reviewShare: decision.humanReviewProbability,
+      stakeShare: decision.stakeProbability,
     }),
     timing: {
       generatorMs: generation.latencyMs,

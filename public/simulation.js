@@ -39,6 +39,7 @@ export function simulateDecision(scenario) {
       selectedProbability: null,
       alternatives: {},
       humanReviewProbability: null,
+      stakeProbability: null,
       urgencyScore: null,
       votes: null,
     },
