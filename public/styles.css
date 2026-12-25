@@ -175,6 +175,7 @@ button, textarea { font: inherit; color: inherit; }
 .ledger h2 { margin-bottom: 8px; font-size: 1.4rem; }
 .ledger h3 { margin: 24px 0 8px; font-size: 1.1rem; }
 .note { max-width: 62ch; }
+.measure { margin-top: 12px; }
 table { width: 100%; margin-top: 18px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 10px 7px 0; border-bottom: 1px solid #65746a; text-align: left; vertical-align: bottom; }
 thead th { border-bottom: 2px solid var(--ink); }

@@ -1,5 +1,5 @@
 // Runs the labelled situations through the live pipeline.
-// 9 model calls per situation, eight situations at a time.
+// 9 model calls per situation, four situations at a time.
 // Needs VERTEX_API_KEY and VERTEX_PROJECT in .env.
 //   npm run eval            # all 40 situations (360 calls), writes eval/results.json
 //   npm run eval -- tuning  # the 15 used to adjust the prompt (135 calls), writes nothing
@@ -7,7 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { getConfig, loadEnvFile } from "../src/config.mjs";
 import { runDecisionPipeline } from "../src/pipeline.mjs";
 
-const PARALLEL = 8;
+const PARALLEL = 4; // with more, Vertex starts answering 429
 const only = process.argv[2];
 
 await loadEnvFile();
@@ -22,8 +22,20 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
   for (const [index, situation] of queue) runs[index] = await evaluate(situation);
 }));
 
+// Asks again only when no answer came back (quota, timeout), never because of what it says.
+async function answer(text, attempts = 4) {
+  try {
+    return await runDecisionPipeline(text, config);
+  } catch (error) {
+    if (attempts === 1) throw error;
+    console.log(`     no answer (${error.message}), asking again in 8 s`);
+    await new Promise((resolve) => setTimeout(resolve, 8_000));
+    return answer(text, attempts - 1);
+  }
+}
+
 async function evaluate({ id, set, expected, text }) {
-  const { candidates, decision, route, timing } = await runDecisionPipeline(text, config);
+  const { candidates, decision, route, timing } = await answer(text);
   const { total, review, stakes, ballots, byAction } = decision.votes;
   console.log(
     `${route.outcome === expected ? "ok  " : "MISS"} ${id.padEnd(16)} expected ${expected.padEnd(5)} got ${route.outcome.padEnd(5)}`,

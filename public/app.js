@@ -142,7 +142,7 @@ function show(run, { animate = false } = {}) {
         head,
         element("td", ballot.order.map(numberOf).join(", ")),
         element("td", numberOf(ballot.choice)),
-        element("td", ballot.stake === "none" ? "Nothing serious" : capital(STAKE_WORDS[ballot.stake])),
+        element("td", ballot.stake === "none" ? "Nothing" : capital(ballot.stake)),
         element("td", ballot.needsPerson ? "Yes" : "No"),
         element("td", capital(ballot.urgency)),
       );
